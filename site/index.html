@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a30">
   <title>vLLM PR Manager</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" type="module"></script>
+  <link rel="stylesheet" href="./styles.css?v=file-approvals">
+  <script src="./app.js?v=file-approvals" type="module"></script>
 </head>
 <body>
   <header class="topbar">
@@ -67,7 +67,7 @@
         <table aria-label="Pull requests">
           <thead><tr>
             <th scope="col">PR Number</th><th scope="col">Title</th><th scope="col">Status</th>
-            <th scope="col" title="拥有目标仓库写权限的 reviewer，按最近一条有效审批意见去重">Approvals</th>
+            <th scope="col" title="已获批准的文件数 / 需要批准的文件数">Approvals</th>
             <th scope="col">自定义备注</th><th scope="col">链接</th>
           </tr></thead>
         </table>
@@ -75,7 +75,7 @@
       <noscript><p class="list-message">请启用 JavaScript 来查看 PR 和编辑备注。</p></noscript>
     </section>
 
-    <footer>备注仅保存在当前浏览器 <span aria-hidden="true">·</span> Approvals 统计拥有目标仓库写权限的 reviewer</footer>
+    <footer>备注仅保存在当前浏览器 <span aria-hidden="true">·</span> Approvals 显示已批准文件数 / 需要批准文件数</footer>
   </main>
 
   <dialog id="note-dialog" aria-labelledby="note-title">

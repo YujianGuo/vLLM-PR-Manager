@@ -99,7 +99,7 @@ td:last-child, thead th:last-child { padding-right: 22px; }
 .pr-title { display: block; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
 .badge { padding: 4px 8px; border-radius: 999px; background: var(--tint); color: var(--status); font-size: 12px; font-weight: 680; }
 .badge i { width: 6px; height: 6px; flex-basis: 6px; }
-.approvals { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); }
+.approvals { font-variant-numeric: tabular-nums; font-weight: 750; color: var(--ink); white-space: nowrap; }
 .approvals.unknown { color: var(--muted); }
 .note { width: 23%; }
 .note button { max-width: 100%; text-align: left; padding: 4px 6px; margin-left: -6px; border: 1px solid transparent; border-radius: 5px; color: #526583; background: transparent; overflow-wrap: anywhere; }

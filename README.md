@@ -6,7 +6,7 @@
 
 每天北京时间 08:55 由 GitHub Actions 同步和发布快照。点击站点的「立即刷新」会直接向 GitHub 请求最新 PR 和公开评审记录。手动刷新作用于当前页面。
 
-Approvals 按拥有目标仓库写权限的 reviewer 去重，统计 GitHub 最新有效评审意见为 `APPROVED` 的人数。手动刷新时根据公开评审记录和最近一次快照更新审批数。无法核验时显示 `—`，等待下次后台同步，也可以在 Actions 中手动运行 **Sync PRs and deploy Pages** 完成核验和发布。
+Approvals 显示「已批准文件数 / 需要批准文件数」。vLLM-Ascend 按目标分支的 CODEOWNERS 和上游 `ci-gate` 的审批规则统计。无 owner、仅由 PR 作者负责或已获有效豁免的文件不计入。vLLM-Omni 按目标分支的 GitHub CODEOWNERS 匹配规则统计。`0/0` 表示没有需要 owner 批准的文件，`—` 表示文件审批暂无法核验。
 
 ## 本地预览
 

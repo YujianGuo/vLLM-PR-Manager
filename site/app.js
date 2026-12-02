@@ -1,4 +1,5 @@
-import { findPullRequests, refreshApprovals, repoNames } from './github.mjs';
+import { findPullRequests, repoNames } from './github.mjs';
+import { refreshFileApprovals } from './file-approvals.mjs';
 
 const statusNames = ['Open', 'Draft', 'Closed', 'Merged'];
 const shortDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
@@ -86,9 +87,10 @@ function prRow(pr) {
   row.insertCell().append(statusLabel(pr.status, 'badge'));
 
   const approval = row.insertCell();
-  approval.className = pr.approvals === null ? 'approvals unknown' : 'approvals';
-  approval.textContent = pr.approvals ?? '—';
-  if (pr.approvals === null) approval.title = '维护者审批数待核验';
+  const progress = pr.fileApprovals;
+  approval.className = progress ? 'approvals' : 'approvals unknown';
+  approval.textContent = progress ? `${progress.approved}/${progress.required}` : '—';
+  approval.title = progress ? `已批准 ${progress.approved} 个文件，共 ${progress.required} 个文件需要批准` : '文件审批待核验';
 
   const note = row.insertCell();
   note.className = 'note';
@@ -227,9 +229,9 @@ refresh.addEventListener('click', async () => {
     showEntries(pullRequests);
     showSync('loading', 'PR 列表已更新，正在核对审批…', updatedAt);
     snapshot = await latestSnapshot;
-    await refreshApprovals(pullRequests, snapshot?.pullRequests ?? []);
+    await refreshFileApprovals(pullRequests, { previous: snapshot?.pullRequests ?? [] });
     render();
-    if (pullRequests.some((pr) => pr.approvals === null)) {
+    if (pullRequests.some((pr) => !pr.fileApprovals)) {
       showSync('partial', '列表已更新，部分审批待核验。');
     } else {
       showSync('ready', '已从 GitHub 刷新。');
