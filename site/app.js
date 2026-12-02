@@ -1,4 +1,4 @@
-import { findPullRequests, repoNames } from './github.mjs';
+import { findPullRequests, repoNames } from './github.mjs?v=file-approvals';
 import { refreshFileApprovals } from './file-approvals.mjs';
 
 const statusNames = ['Open', 'Draft', 'Closed', 'Merged'];

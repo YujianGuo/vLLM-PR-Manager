@@ -5,11 +5,21 @@ const authorLogin = author.toLowerCase();
 export async function githubRequest(path, { token } = {}) {
   const headers = { Accept: 'application/vnd.github+json' };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers,
-    cache: 'no-cache',
-    signal: AbortSignal.timeout(20_000),
-  });
+  let response;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      response = await fetch(`https://api.github.com${path}`, {
+        headers,
+        cache: 'no-cache',
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (response.status < 500 || attempt === 2) break;
+      await response.body?.cancel();
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+  }
   if (!response.ok) {
     const detail = await response.json().catch(() => ({}));
     const error = new Error(`GitHub ${path.split('?')[0]} returned ${response.status}: ${detail.message ?? response.statusText}`);

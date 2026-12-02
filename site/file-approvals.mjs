@@ -1,4 +1,4 @@
-import { author, githubRequest, listGitHubPages } from './github.mjs';
+import { author, githubRequest, listGitHubPages } from './github.mjs?v=file-approvals';
 
 const authorLogin = author.toLowerCase();
 const normalizePath = (path) => path.replace(/^\/+|\/+$/g, '');
@@ -80,11 +80,10 @@ export function countFileApprovals(files, rules, reviews, ascend, waived) {
   return { approved, required };
 }
 
-function reviewOpinions(timeline, ascend) {
+function reviewOpinions(reviews, ascend) {
   const opinions = new Map();
-  const reviews = timeline.filter((entry) => entry.event === 'reviewed' && entry.user?.login)
-    .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)) || a.id - b.id);
   for (const review of reviews) {
+    if (!review.user?.login) continue;
     let state = review.state.toLowerCase();
     if (state === 'dismissed' && ascend) state = 'approved'; // Ascend retains approvals dismissed by GitHub.
     if (['approved', 'changes_requested', 'dismissed'].includes(state)) opinions.set(review.user.login.toLowerCase(), state);
@@ -92,8 +91,8 @@ function reviewOpinions(timeline, ascend) {
   return opinions;
 }
 
-function waiverCommands(timeline) {
-  return timeline.filter((entry) => entry.event === 'commented' && entry.user?.type === 'User')
+function waiverCommands(comments) {
+  return comments.filter((entry) => entry.user?.type === 'User')
     .map((entry) => ({ login: entry.user.login, command: (entry.body ?? '').trim().split(/\r?\n/, 1)[0].trim() }))
     .filter(({ command }) => /^(?:\/ignore-owner-clear$|\/ignore-owner(?: |$))/.test(command));
 }
@@ -139,6 +138,24 @@ async function readScope(pr, previous, request) {
   return { baseRef: detail.base.ref, files: files.map((file) => file.filename) };
 }
 
+async function readActivity(pr, ascend, request, useTimeline) {
+  const path = `/repos/vllm-project/${pr.repo}`;
+  if (useTimeline) {
+    try {
+      const events = await listGitHubPages(`${path}/issues/${pr.number}/timeline`, request);
+      const reviews = events.filter((entry) => entry.event === 'reviewed')
+        .sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at)) || a.id - b.id);
+      return [reviews, events.filter((entry) => entry.event === 'commented')];
+    } catch (error) {
+      if (error.status < 500 || error.rateLimited) throw error;
+    }
+  }
+  return Promise.all([
+    listGitHubPages(`${path}/pulls/${pr.number}/reviews`, request),
+    ascend ? listGitHubPages(`${path}/issues/${pr.number}/comments`, request) : [],
+  ]);
+}
+
 export async function refreshFileApprovals(pullRequests, { previous = [], request = githubRequest, canPush, strict = false } = {}) {
   const snapshots = new Map(previous.map((pr) => [`${pr.repo}#${pr.number}`, pr]));
   const codeowners = new Map();
@@ -147,11 +164,11 @@ export async function refreshFileApprovals(pullRequests, { previous = [], reques
     const results = await Promise.allSettled(batch.map(async (pr) => {
       const prior = snapshots.get(`${pr.repo}#${pr.number}`);
       const ascend = pr.repo === 'vllm-ascend';
-      const [scope, timeline] = await Promise.all([
+      const [scope, [reviews, comments]] = await Promise.all([
         readScope(pr, prior, request),
-        listGitHubPages(`/repos/vllm-project/${pr.repo}/issues/${pr.number}/timeline`, request),
+        readActivity(pr, ascend, request, !strict),
       ]);
-      const commands = ascend ? waiverCommands(timeline) : [];
+      const commands = ascend ? waiverCommands(comments) : [];
       const waived = await getWaiver(commands, prior?.reviewScope, pr.repo, canPush);
       pr.reviewScope = { ...scope, waiverKey: JSON.stringify(commands), waived };
       if (waived === null) return;
@@ -162,7 +179,7 @@ export async function refreshFileApprovals(pullRequests, { previous = [], reques
       const key = `${pr.repo}/${scope.baseRef}`;
       if (!codeowners.has(key)) codeowners.set(key, readCodeowners(pr.repo, scope.baseRef, request));
       const rules = await codeowners.get(key);
-      pr.fileApprovals = countFileApprovals(scope.files, rules, reviewOpinions(timeline, ascend), ascend, waived);
+      pr.fileApprovals = countFileApprovals(scope.files, rules, reviewOpinions(reviews, ascend), ascend, waived);
     }));
     const failures = results.filter((result) => result.status === 'rejected');
     const failure = failures.find(({ reason }) => reason.status !== 404);
