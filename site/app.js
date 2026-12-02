@@ -1,5 +1,6 @@
+import { findPullRequests, refreshApprovals, repoNames } from './github.mjs';
+
 const statusNames = ['Open', 'Draft', 'Closed', 'Merged'];
-const repoNames = new Map([['vllm-ascend', 'vLLM-Ascend'], ['vllm-omni', 'vLLM-Omni']]);
 const shortDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
 const syncDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai' });
 const storageKey = 'vllm-pr-manager:notes:v1';
@@ -14,8 +15,14 @@ const statusCards = [...document.querySelectorAll('.status-card')];
 const dialog = $('#note-dialog');
 const noteText = $('#note-text');
 const noteError = $('#note-error');
+const refresh = $('#refresh-prs');
+const syncState = $('#sync-state');
+const syncTime = $('#sync-time');
+const syncMessage = $('#sync-message');
+const syncActions = $('#sync-actions');
 
 let entries = [];
+let snapshot = null;
 let selectedStatus = '';
 let activeNote = null;
 let activeButton = null;
@@ -81,7 +88,7 @@ function prRow(pr) {
   const approval = row.insertCell();
   approval.className = pr.approvals === null ? 'approvals unknown' : 'approvals';
   approval.textContent = pr.approvals ?? '—';
-  if (pr.approvals === null) approval.title = '审批数暂不可用';
+  if (pr.approvals === null) approval.title = '维护者审批数待核验';
 
   const note = row.insertCell();
   note.className = 'note';
@@ -182,24 +189,69 @@ window.addEventListener('storage', (event) => {
   }
 });
 
-try {
-  const response = await fetch('./prs.json', { cache: 'no-cache' });
+async function loadSnapshot() {
+  const response = await fetch('./prs.json', { cache: 'no-cache', signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
   if (!Array.isArray(data.pullRequests) || !Number.isFinite(Date.parse(data.updatedAt))) {
     throw new Error('Invalid snapshot');
   }
-  entries = data.pullRequests.filter((pr) => repoNames.has(pr.repo) && statusNames.includes(pr.status));
+  return data;
+}
+
+function showEntries(pullRequests) {
+  entries = pullRequests.filter((pr) => repoNames.has(pr.repo) && statusNames.includes(pr.status));
   entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.number - a.number);
   render();
   for (const control of [...statusCards, allStatus, repoFilter, search]) control.disabled = false;
-  const time = $('#sync-time');
-  time.dateTime = data.updatedAt;
-  time.textContent = `${syncDate.format(new Date(data.updatedAt))} 北京时间`;
-  $('#sync-state').dataset.state = 'ready';
+}
+
+function showSync(state, message = '', updatedAt) {
+  syncState.dataset.state = state;
+  syncMessage.textContent = message;
+  syncActions.hidden = state !== 'partial';
+  if (updatedAt) {
+    syncTime.dateTime = updatedAt;
+    syncTime.textContent = `${syncDate.format(new Date(updatedAt))} 北京时间`;
+  }
+}
+
+refresh.addEventListener('click', async () => {
+  refresh.disabled = true;
+  refresh.textContent = '刷新中…';
+  showSync('loading', '正在连接 GitHub…');
+  const latestSnapshot = loadSnapshot().catch(() => snapshot);
+  try {
+    const pullRequests = await findPullRequests();
+    const updatedAt = new Date().toISOString();
+    showEntries(pullRequests);
+    showSync('loading', 'PR 列表已更新，正在核对审批…', updatedAt);
+    snapshot = await latestSnapshot;
+    await refreshApprovals(pullRequests, snapshot?.pullRequests ?? []);
+    render();
+    if (pullRequests.some((pr) => pr.approvals === null)) {
+      showSync('partial', '列表已更新，部分审批待核验。');
+    } else {
+      showSync('ready', '已从 GitHub 刷新。');
+    }
+  } catch (error) {
+    console.error('Could not refresh pull requests', error);
+    showSync('error', error.rateLimited ? 'GitHub 请求达到限额，请稍后重试。' : 'GitHub 刷新失败，请重试。');
+  } finally {
+    refresh.disabled = false;
+    refresh.textContent = '立即刷新';
+  }
+});
+
+try {
+  snapshot = await loadSnapshot();
+  showEntries(snapshot.pullRequests);
+  showSync('ready', '', snapshot.updatedAt);
 } catch (error) {
   console.error('Could not load the PR snapshot', error);
-  $('#sync-state').dataset.state = 'error';
-  $('#sync-time').textContent = '同步数据不可用';
-  listMessage.textContent = '无法加载 PR 数据。请刷新页面后重试。';
+  syncTime.textContent = '同步数据不可用';
+  showSync('error');
+  listMessage.textContent = '无法加载 PR 数据。请点击「立即刷新」重试。';
+} finally {
+  refresh.disabled = false;
 }

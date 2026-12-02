@@ -24,9 +24,18 @@
         <h1 id="title">Pull requests</h1>
         <a class="author" href="https://github.com/YujianGuo">@YujianGuo <span aria-hidden="true">↗</span></a>
       </div>
-      <div class="sync" id="sync-state" role="status">
+      <div class="sync" id="sync-state">
         <span class="sync-dot" aria-hidden="true"></span>
-        <div><strong>GitHub 同步</strong><time id="sync-time">正在加载…</time></div>
+        <div class="sync-details">
+          <strong>GitHub 同步</strong>
+          <time id="sync-time">正在加载…</time>
+          <span class="sync-schedule">每天 08:55 自动同步</span>
+        </div>
+        <button class="refresh" id="refresh-prs" type="button" disabled>立即刷新</button>
+        <div class="sync-feedback" id="sync-feedback" role="status">
+          <span id="sync-message"></span>
+          <a id="sync-actions" href="https://github.com/YujianGuo/vLLM-PR-Manager/actions/workflows/pages.yml" hidden>在 GitHub 完整同步 ↗</a>
+        </div>
       </div>
     </section>
 
