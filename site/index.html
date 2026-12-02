@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a30">
+  <title>vLLM PR Manager</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" type="module"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./"><span class="mark" aria-hidden="true">v</span>vLLM PR Manager</a>
+      <a class="source" href="https://github.com/YujianGuo/vLLM-PR-Manager">GitHub 仓库 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <p class="project-names">vLLM-Ascend <span aria-hidden="true">/</span> vLLM-Omni</p>
+        <h1 id="title">Pull requests</h1>
+        <a class="author" href="https://github.com/YujianGuo">@YujianGuo <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="sync" id="sync-state" role="status">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <div><strong>GitHub 同步</strong><time id="sync-time">正在加载…</time></div>
+      </div>
+    </section>
+
+    <nav class="status-grid" aria-label="按状态筛选">
+      <button data-status="Open" class="status-card open" type="button" aria-pressed="false" disabled><span><i></i>Open</span><strong>—</strong></button>
+      <button data-status="Draft" class="status-card draft" type="button" aria-pressed="false" disabled><span><i></i>Draft</span><strong>—</strong></button>
+      <button data-status="Closed" class="status-card closed" type="button" aria-pressed="false" disabled><span><i></i>Closed</span><strong>—</strong></button>
+      <button data-status="Merged" class="status-card merged" type="button" aria-pressed="false" disabled><span><i></i>Merged</span><strong>—</strong></button>
+    </nav>
+
+    <section class="list" aria-labelledby="list-title">
+      <div class="toolbar">
+        <div class="list-heading">
+          <div><h2 id="list-title">PR 列表</h2><span class="result-count" id="result-count" aria-live="polite"></span></div>
+          <p>组内按 PR 创建时间从新到旧排列</p>
+        </div>
+        <div class="filters">
+          <button type="button" id="all-status" aria-pressed="true" disabled>全部状态</button>
+          <select id="repo-filter" aria-label="筛选仓库" disabled>
+            <option value="">全部仓库</option>
+            <option value="vllm-ascend">vLLM-Ascend</option>
+            <option value="vllm-omni">vLLM-Omni</option>
+          </select>
+          <label class="search"><span aria-hidden="true"></span><input type="search" id="search" aria-label="搜索 PR 编号、标题或备注" placeholder="搜索 PR 或备注" disabled></label>
+        </div>
+      </div>
+      <p id="list-message" class="list-message" role="status">正在读取 PR 数据…</p>
+      <div class="table-wrap" id="table-wrap" hidden>
+        <table aria-label="Pull requests">
+          <thead><tr>
+            <th scope="col">PR Number</th><th scope="col">Title</th><th scope="col">Status</th>
+            <th scope="col" title="拥有目标仓库写权限的 reviewer，按最近一条有效审批意见去重">Approvals</th>
+            <th scope="col">自定义备注</th><th scope="col">链接</th>
+          </tr></thead>
+        </table>
+      </div>
+      <noscript><p class="list-message">请启用 JavaScript 来查看 PR 和编辑备注。</p></noscript>
+    </section>
+
+    <footer>备注仅保存在当前浏览器 <span aria-hidden="true">·</span> Approvals 统计拥有目标仓库写权限的 reviewer</footer>
+  </main>
+
+  <dialog id="note-dialog" aria-labelledby="note-title">
+    <form id="note-form">
+      <h2 id="note-title">编辑备注</h2>
+      <p id="note-pr"></p>
+      <label class="sr-only" for="note-text">自定义备注</label>
+      <textarea id="note-text" rows="5" maxlength="1000" placeholder="输入备注…" autofocus></textarea>
+      <p id="note-error" role="alert" hidden>当前浏览器无法保存备注。请检查站点存储权限。</p>
+      <div class="dialog-actions">
+        <button type="button" id="note-cancel">取消</button>
+        <button type="submit" class="primary">保存备注</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

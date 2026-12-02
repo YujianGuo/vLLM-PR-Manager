@@ -1,0 +1,205 @@
+const statusNames = ['Open', 'Draft', 'Closed', 'Merged'];
+const repoNames = new Map([['vllm-ascend', 'vLLM-Ascend'], ['vllm-omni', 'vLLM-Omni']]);
+const shortDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeZone: 'Asia/Shanghai' });
+const syncDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai' });
+const storageKey = 'vllm-pr-manager:notes:v1';
+const $ = (selector) => document.querySelector(selector);
+const tableWrap = $('#table-wrap');
+const table = $('table');
+const listMessage = $('#list-message');
+const repoFilter = $('#repo-filter');
+const search = $('#search');
+const allStatus = $('#all-status');
+const statusCards = [...document.querySelectorAll('.status-card')];
+const dialog = $('#note-dialog');
+const noteText = $('#note-text');
+const noteError = $('#note-error');
+
+let entries = [];
+let selectedStatus = '';
+let activeNote = null;
+let activeButton = null;
+let notes = readNotes();
+
+function readNotes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    return new Map(Object.entries(saved).filter(([, value]) => typeof value === 'string'));
+  } catch {
+    return new Map();
+  }
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function statusLabel(label, className) {
+  const node = element('span', `${className} ${label.toLowerCase()}`);
+  const dot = element('i');
+  dot.setAttribute('aria-hidden', 'true');
+  node.append(dot, label);
+  return node;
+}
+
+function noteKey(pr) {
+  return `${pr.repo}#${pr.number}`;
+}
+
+function noteButton(pr) {
+  const value = notes.get(noteKey(pr));
+  const button = element('button');
+  button.type = 'button';
+  button.dataset.noteKey = noteKey(pr);
+  button.setAttribute('aria-label', `${value ? '编辑' : '添加'} ${repoNames.get(pr.repo)} #${pr.number} 的备注`);
+  button.append(element('span', 'note-text', value || '+ 添加备注'));
+  button.addEventListener('click', () => {
+    activeNote = pr;
+    activeButton = button;
+    $('#note-pr').textContent = `${repoNames.get(pr.repo)} #${pr.number} · ${pr.title}`;
+    noteText.value = notes.get(noteKey(pr)) ?? '';
+    noteError.hidden = true;
+    dialog.showModal();
+  });
+  return button;
+}
+
+function prRow(pr) {
+  const row = element('tr', 'pr');
+  const number = row.insertCell();
+  number.append(element('span', 'number', `#${pr.number}`), element('span', 'repo', repoNames.get(pr.repo)));
+
+  const title = row.insertCell();
+  const created = element('time', 'created', shortDate.format(new Date(pr.createdAt)));
+  created.dateTime = pr.createdAt;
+  title.append(element('span', 'pr-title', pr.title), created);
+  row.insertCell().append(statusLabel(pr.status, 'badge'));
+
+  const approval = row.insertCell();
+  approval.className = pr.approvals === null ? 'approvals unknown' : 'approvals';
+  approval.textContent = pr.approvals ?? '—';
+  if (pr.approvals === null) approval.title = '审批数暂不可用';
+
+  const note = row.insertCell();
+  note.className = 'note';
+  note.append(noteButton(pr));
+
+  const link = element('a', 'external', 'GitHub ↗');
+  link.href = `https://github.com/vllm-project/${pr.repo}/pull/${pr.number}`;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.setAttribute('aria-label', `在 GitHub 打开 ${repoNames.get(pr.repo)} #${pr.number}（新标签页）`);
+  row.insertCell().append(link);
+  return row;
+}
+
+function render() {
+  const term = search.value.trim().toLowerCase();
+  const candidates = entries.filter((pr) => {
+    if (repoFilter.value && repoFilter.value !== pr.repo) return false;
+    const searchable = `#${pr.number} ${pr.title} ${pr.repo} ${notes.get(noteKey(pr)) ?? ''}`;
+    return searchable.toLowerCase().includes(term);
+  });
+
+  const groups = [];
+  let visible = 0;
+  for (const card of statusCards) {
+    const status = card.dataset.status;
+    const items = candidates.filter((pr) => pr.status === status);
+    card.querySelector('strong').textContent = items.length;
+    card.setAttribute('aria-pressed', status === selectedStatus);
+    if (!items.length || (selectedStatus && selectedStatus !== status)) continue;
+
+    const body = element('tbody');
+    const group = element('tr', 'group');
+    const heading = element('th');
+    const label = statusLabel(status, 'group-label');
+    label.append(element('span', '', `(${items.length})`));
+    heading.scope = 'rowgroup';
+    heading.colSpan = 6;
+    heading.className = status.toLowerCase();
+    heading.append(label);
+    group.append(heading);
+    body.append(group, ...items.map(prRow));
+    groups.push(body);
+    visible += items.length;
+  }
+
+  allStatus.setAttribute('aria-pressed', !selectedStatus);
+  table.replaceChildren(table.tHead, ...groups);
+  $('#result-count').textContent = `${visible} 条`;
+  tableWrap.hidden = visible === 0;
+  listMessage.hidden = visible !== 0;
+  if (!visible) listMessage.textContent = '没有符合当前筛选条件的 PR。';
+}
+
+for (const card of statusCards) {
+  card.addEventListener('click', () => {
+    selectedStatus = selectedStatus === card.dataset.status ? '' : card.dataset.status;
+    render();
+  });
+}
+allStatus.addEventListener('click', () => {
+  selectedStatus = '';
+  render();
+});
+repoFilter.addEventListener('change', render);
+search.addEventListener('input', render);
+
+$('#note-cancel').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => {
+  const key = activeButton?.dataset.noteKey;
+  const button = [...table.querySelectorAll('[data-note-key]')].find((item) => item.dataset.noteKey === key);
+  (button ?? search).focus();
+  activeButton = null;
+  activeNote = null;
+});
+$('#note-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!activeNote) return;
+  const updated = new Map(notes);
+  const key = noteKey(activeNote);
+  const value = noteText.value.trim();
+  if (value) updated.set(key, value);
+  else updated.delete(key);
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(updated)));
+  } catch {
+    noteError.hidden = false;
+    return;
+  }
+  notes = updated;
+  render();
+  dialog.close();
+});
+window.addEventListener('storage', (event) => {
+  if (event.key === storageKey || event.key === null) {
+    notes = readNotes();
+    render();
+  }
+});
+
+try {
+  const response = await fetch('./prs.json', { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data.pullRequests) || !Number.isFinite(Date.parse(data.updatedAt))) {
+    throw new Error('Invalid snapshot');
+  }
+  entries = data.pullRequests.filter((pr) => repoNames.has(pr.repo) && statusNames.includes(pr.status));
+  entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.number - a.number);
+  render();
+  for (const control of [...statusCards, allStatus, repoFilter, search]) control.disabled = false;
+  const time = $('#sync-time');
+  time.dateTime = data.updatedAt;
+  time.textContent = `${syncDate.format(new Date(data.updatedAt))} 北京时间`;
+  $('#sync-state').dataset.state = 'ready';
+} catch (error) {
+  console.error('Could not load the PR snapshot', error);
+  $('#sync-state').dataset.state = 'error';
+  $('#sync-time').textContent = '同步数据不可用';
+  listMessage.textContent = '无法加载 PR 数据。请刷新页面后重试。';
+}
