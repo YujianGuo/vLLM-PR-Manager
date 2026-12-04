@@ -1,4 +1,4 @@
-import { findPullRequests, repoNames } from './github.mjs?v=file-approvals';
+import { findPullRequests, repoNames, resolveAuthor } from './github.mjs?v=author-search';
 import { refreshFileApprovals } from './file-approvals.mjs';
 
 const statusNames = ['Open', 'Draft', 'Closed', 'Merged'];
@@ -17,6 +17,11 @@ const dialog = $('#note-dialog');
 const noteText = $('#note-text');
 const noteError = $('#note-error');
 const refresh = $('#refresh-prs');
+const authorForm = $('#author-search');
+const authorInput = $('#author-query');
+const authorSearchButton = $('#author-search-button');
+const authorLink = $('.author');
+const listTitle = $('#list-title');
 const syncState = $('#sync-state');
 const syncTime = $('#sync-time');
 const syncMessage = $('#sync-message');
@@ -24,6 +29,8 @@ const syncActions = $('#sync-actions');
 
 let entries = [];
 let snapshot = null;
+let currentAuthor = 'YujianGuo';
+let syncing = false;
 let selectedStatus = '';
 let activeNote = null;
 let activeButton = null;
@@ -208,31 +215,51 @@ function showEntries(pullRequests) {
   for (const control of [...statusCards, allStatus, repoFilter, search]) control.disabled = false;
 }
 
+function showAuthor(login) {
+  currentAuthor = login;
+  authorLink.href = `https://github.com/${encodeURIComponent(login)}`;
+  authorLink.replaceChildren(`${login.startsWith('@') ? '' : '@'}${login} `, element('span', '', '↗'));
+  authorLink.querySelector('span').setAttribute('aria-hidden', 'true');
+  listTitle.textContent = `@${login.replace(/^@/, '')} 的 PR 列表`;
+}
+
 function showSync(state, message = '', updatedAt) {
   syncState.dataset.state = state;
   syncMessage.textContent = message;
-  syncActions.hidden = state !== 'partial';
+  syncActions.hidden = state !== 'partial' || currentAuthor.toLowerCase() !== 'yujianguo';
   if (updatedAt) {
     syncTime.dateTime = updatedAt;
     syncTime.textContent = `${syncDate.format(new Date(updatedAt))} 北京时间`;
   }
 }
 
-refresh.addEventListener('click', async () => {
+async function synchronize(authorInputValue, { resolveInput = false, snapshotPromise } = {}) {
+  if (syncing) return;
+  syncing = true;
   refresh.disabled = true;
   refresh.textContent = '刷新中…';
-  showSync('loading', '正在连接 GitHub…');
-  const latestSnapshot = loadSnapshot().catch(() => snapshot);
+  authorInput.disabled = true;
+  authorSearchButton.disabled = true;
+  showSync('loading', resolveInput ? '正在查询 GitHub 用户…' : '正在连接 GitHub…');
+  const latestSnapshot = snapshotPromise ?? loadSnapshot().then((data) => {
+    snapshot = data;
+    return data;
+  }).catch(() => snapshot);
   try {
-    const pullRequests = await findPullRequests();
+    const login = resolveInput ? await resolveAuthor(authorInputValue) : authorInputValue;
+    const pullRequests = await findPullRequests(undefined, login);
     const updatedAt = new Date().toISOString();
+    showAuthor(login);
+    selectedStatus = '';
+    repoFilter.value = '';
+    search.value = '';
     showEntries(pullRequests);
-    showSync('loading', 'PR 列表已更新，正在核对审批…', updatedAt);
+    showSync('loading', 'PR 列表已更新，正在核对文件审批…', updatedAt);
     snapshot = await latestSnapshot;
     await refreshFileApprovals(pullRequests, { previous: snapshot?.pullRequests ?? [] });
     render();
     if (pullRequests.some((pr) => !pr.fileApprovals)) {
-      showSync('partial', '列表已更新，部分审批待核验。');
+      showSync('partial', '列表已更新，部分文件审批待核验。');
     } else {
       showSync('ready', '已从 GitHub 刷新。');
     }
@@ -240,20 +267,35 @@ refresh.addEventListener('click', async () => {
     console.error('Could not refresh pull requests', error);
     showSync('error', error.rateLimited ? 'GitHub 请求达到限额，请稍后重试。' : 'GitHub 刷新失败，请重试。');
   } finally {
+    syncing = false;
     refresh.disabled = false;
     refresh.textContent = '立即刷新';
+    authorInput.disabled = false;
+    authorSearchButton.disabled = false;
   }
+}
+
+refresh.addEventListener('click', () => synchronize(currentAuthor));
+authorForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const query = authorInput.value.trim();
+  if (!query) {
+    showSync('error', '请输入 GitHub 用户名或公开邮箱。');
+    authorInput.focus();
+    return;
+  }
+  synchronize(query, { resolveInput: true });
 });
 
-try {
-  snapshot = await loadSnapshot();
-  showEntries(snapshot.pullRequests);
-  showSync('ready', '', snapshot.updatedAt);
-} catch (error) {
+const initialSnapshot = loadSnapshot().then((data) => {
+  snapshot = data;
+  showEntries(data.pullRequests);
+  showSync('loading', '页面打开后正在自动同步最新状态。', data.updatedAt);
+  return data;
+}).catch((error) => {
   console.error('Could not load the PR snapshot', error);
-  syncTime.textContent = '同步数据不可用';
-  showSync('error');
-  listMessage.textContent = '无法加载 PR 数据。请点击「立即刷新」重试。';
-} finally {
-  refresh.disabled = false;
-}
+  syncTime.textContent = '正在连接 GitHub…';
+  listMessage.textContent = '快照暂不可用，正在直接从 GitHub 同步 PR。';
+  return null;
+});
+void synchronize(currentAuthor, { snapshotPromise: initialSnapshot });

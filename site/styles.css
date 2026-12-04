@@ -37,6 +37,16 @@ button:disabled, select:disabled { cursor: default; }
 .project-names span { margin-inline: 6px; opacity: .7; }
 h1 { margin: 0 0 12px; font-size: clamp(34px, 5vw, 54px); line-height: 1.07; font-weight: 740; letter-spacing: -.046em; }
 .author { color: #dce7ff; font-size: 14px; }
+.hero-copy { flex: 1 1 auto; min-width: 0; }
+.author-search { display: grid; gap: 6px; width: min(100%, 440px); margin-top: 17px; font-size: 12px; }
+.author-search label { color: #d8e3fa; font-weight: 650; }
+.author-search-controls { display: flex; gap: 7px; }
+.author-search input { min-width: 0; flex: 1; padding: 8px 10px; border: 1px solid #91a9d04d; border-radius: 6px; color: #fff; background: #0d1831a8; font-size: 12px; }
+.author-search input::placeholder { color: #b2c2e2; }
+.author-search button { padding: 7px 11px; border: 1px solid #7fa0e8; border-radius: 6px; color: #fff; background: #2956cc; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.author-search button:hover:not(:disabled) { background: #3967df; }
+.author-search button:disabled { opacity: .76; cursor: default; }
+.author-search > span { color: #b8c8e9; font-size: 11px; line-height: 1.45; }
 .sync { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 8px 10px; flex: 0 0 auto; width: min(100%, 323px); padding: 13px 15px; border: 1px solid #7395d34d; border-radius: 10px; background: #101e39b8; font-size: 12px; }
 .sync strong, .sync time { display: block; }
 .sync time { color: #c0cff0; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -130,6 +140,7 @@ dialog textarea { width: 100%; resize: vertical; padding: 9px 10px; border-radiu
 @media (max-width: 490px) {
   .wrap { width: calc(100% - 24px); }
   .hero { margin-top: 16px; padding: 21px; flex-direction: column; align-items: flex-start; }
+  .hero-copy { width: 100%; }
   .sync { min-width: 0; }
   .status-grid { gap: 7px; }
   .status-card { padding: 10px 7px; gap: 5px; }

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#101a30">
   <title>vLLM PR Manager</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./styles.css?v=file-approvals">
-  <script src="./app.js?v=file-approvals" type="module"></script>
+  <link rel="stylesheet" href="./styles.css?v=author-search">
+  <script src="./app.js?v=author-search" type="module"></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,10 +19,18 @@
 
   <main class="wrap">
     <section class="hero" aria-labelledby="title">
-      <div>
+      <div class="hero-copy">
         <p class="project-names">vLLM-Ascend <span aria-hidden="true">/</span> vLLM-Omni</p>
         <h1 id="title">Pull requests</h1>
         <a class="author" href="https://github.com/YujianGuo">@YujianGuo <span aria-hidden="true">↗</span></a>
+        <form id="author-search" class="author-search" role="search">
+          <label for="author-query">查询其他用户在 vLLM-Ascend / vLLM-Omni 的公开 PR</label>
+          <div class="author-search-controls">
+            <input id="author-query" type="search" autocomplete="off" placeholder="GitHub 用户名或公开邮箱" aria-describedby="author-search-help">
+            <button id="author-search-button" type="submit">查询</button>
+          </div>
+          <span id="author-search-help">邮箱需在 GitHub 个人资料中公开；也可以输入 @用户名。</span>
+        </form>
       </div>
       <div class="sync" id="sync-state">
         <span class="sync-dot" aria-hidden="true"></span>
@@ -49,7 +57,7 @@
     <section class="list" aria-labelledby="list-title">
       <div class="toolbar">
         <div class="list-heading">
-          <div><h2 id="list-title">PR 列表</h2><span class="result-count" id="result-count" aria-live="polite"></span></div>
+          <div><h2 id="list-title">@YujianGuo 的 PR 列表</h2><span class="result-count" id="result-count" aria-live="polite"></span></div>
           <p>组内按 PR 创建时间从新到旧排列</p>
         </div>
         <div class="filters">

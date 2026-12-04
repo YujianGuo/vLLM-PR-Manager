@@ -1,4 +1,4 @@
-import { author, githubRequest, listGitHubPages } from './github.mjs?v=file-approvals';
+import { author, githubRequest, listGitHubPages } from './github.mjs?v=author-search';
 
 const authorLogin = author.toLowerCase();
 const normalizePath = (path) => path.replace(/^\/+|\/+$/g, '');
@@ -45,7 +45,7 @@ export function parseCodeowners(text, ascend) {
   return rules;
 }
 
-function ownersOf(path, rules, ascend) {
+function ownersOf(path, rules, ascend, pullAuthor = authorLogin) {
   let owners = [];
   let skipped = false;
   for (const rule of rules) {
@@ -61,16 +61,16 @@ function ownersOf(path, rules, ascend) {
       owners = rule.owners;
     }
   }
-  return owners.filter((owner) => owner !== authorLogin);
+  return owners.filter((owner) => owner !== pullAuthor.toLowerCase());
 }
 
-export function countFileApprovals(files, rules, reviews, ascend, waived) {
+export function countFileApprovals(files, rules, reviews, ascend, waived, pullAuthor = authorLogin) {
   let approved = 0;
   let required = 0;
   const ignored = waived.paths.map(ascendMatcher);
   for (const file of files) {
     if (waived.all || ignored.some((matches) => matches(file))) continue;
-    const owners = ownersOf(file, rules, ascend);
+    const owners = ownersOf(file, rules, ascend, pullAuthor);
     if (!owners.length) continue;
     if (owners.some((owner) => owner.includes('/'))) return null; // Team membership is not always public.
     required += 1;
@@ -179,7 +179,9 @@ export async function refreshFileApprovals(pullRequests, { previous = [], reques
       const key = `${pr.repo}/${scope.baseRef}`;
       if (!codeowners.has(key)) codeowners.set(key, readCodeowners(pr.repo, scope.baseRef, request));
       const rules = await codeowners.get(key);
-      pr.fileApprovals = countFileApprovals(scope.files, rules, reviewOpinions(reviews, ascend), ascend, waived);
+      pr.fileApprovals = countFileApprovals(
+        scope.files, rules, reviewOpinions(reviews, ascend), ascend, waived, pr.authorLogin ?? authorLogin,
+      );
     }));
     const failures = results.filter((result) => result.status === 'rejected');
     const failure = failures.find(({ reason }) => reason.status !== 404);

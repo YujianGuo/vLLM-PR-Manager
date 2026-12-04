@@ -4,7 +4,7 @@
 
 打开 [PR 管理站点](https://yujianguo.github.io/vLLM-PR-Manager/)。列表按 Open、Draft、Closed 和 Merged 分组，组内按 GitHub 的 PR 创建时间倒序。可以按仓库、状态、编号、标题和备注筛选。备注保存在当前浏览器，可以在对应 PR 的备注栏编辑或清空。
 
-每天北京时间 08:55 由 GitHub Actions 同步和发布快照。点击站点的「立即刷新」会直接向 GitHub 请求最新 PR 和公开评审记录。手动刷新作用于当前页面。
+页面打开时会自动从 GitHub 刷新 PR 和文件审批状态；也可以点击「立即刷新」。每天北京时间 08:55，GitHub Actions 仍会同步并发布快照。页面默认显示 `@YujianGuo`，上方搜索框可按 GitHub 用户名或公开邮箱查看其他用户在这两个仓库的公开 PR。邮箱必须已在 GitHub 个人资料中公开；私有邮箱无法用于反查帐号。
 
 Approvals 显示「已批准文件数 / 需要批准文件数」。vLLM-Ascend 按目标分支的 CODEOWNERS 和上游 `ci-gate` 的审批规则统计。无 owner、仅由 PR 作者负责或已获有效豁免的文件不计入。vLLM-Omni 按目标分支的 GitHub CODEOWNERS 匹配规则统计。`0/0` 表示没有需要 owner 批准的文件，`—` 表示文件审批暂无法核验。
 
